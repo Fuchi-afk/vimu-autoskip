@@ -1,0 +1,10 @@
+/* Vimu Auto Skip bridge 0.1 alpha. Install only when using the companion external player. */
+(function(){'use strict';if(window.__vimuAutoSkipBridge)return;window.__vimuAutoSkipBridge=true;
+function text(v){return v===undefined||v===null?'':String(v);}
+function pick(){for(var i=0;i<arguments.length;i++)if(arguments[i]!==undefined&&arguments[i]!==null&&arguments[i]!=='')return arguments[i];return '';}
+function number(v){return /^\d+$/.test(text(v))?parseInt(v,10):-1;}
+function enrich(data,card){if(!data||typeof data!=='object')return data;var c=data.card||data.movie||card||{};var imdb=text(pick(data.imdb_id,c.imdb_id,c.external_ids&&c.external_ids.imdb_id));if(!/^tt\d{7,10}$/.test(imdb))imdb='';var tmdb=text(pick(data.tmdb_id,c.source==='tmdb'?c.id:'',c.tmdb_id));if(!/^[1-9]\d{0,9}$/.test(tmdb))tmdb='';var season=number(pick(data.season,data.season_number)),episode=number(pick(data.episode,data.episode_number));var title=text(pick(data.title,data.name));if(season<0||episode<0){var m=title.match(/\bS(\d{1,3})\s*E(\d{1,4})\b/i)||title.match(/\b(\d{1,3})x(\d{1,4})\b/i);if(m){season=number(m[1]);episode=number(m[2]);}}
+var movie=(c.media_type==='movie'||c.method==='movie'||data.type==='movie'||(c.original_title&&!c.original_name));var kind=season>0&&episode>0?'t':movie?'m':'u';if((!imdb&&!tmdb)||kind==='u')return data;var clone={};for(var k in data)if(Object.prototype.hasOwnProperty.call(data,k))clone[k]=data[k];clone.title=title.replace(/\s*\[VAS1:[^\]]+\]/g,'')+' [VAS1:'+imdb+':'+tmdb+':'+season+':'+episode+':'+kind+']';return clone;}
+function init(){var L=window.Lampa;if(!L||!L.Player||typeof L.Player.play!=='function')return false;var original=L.Player.play;L.Player.play=function(data){var args=Array.prototype.slice.call(arguments),a={};try{a=L.Activity.active()||{};args[0]=enrich(data,a.movie||a.card||{});}catch(e){args[0]=data;}return original.apply(this,args);};return true;}
+if(!init()){var count=0,t=setInterval(function(){if(init()||++count>120)clearInterval(t);},500);}
+})();
